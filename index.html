@@ -65,16 +65,39 @@ function build() {
     "....XXXXX....",
     ".....XXX.....",
     "......X......"];
-  const p = Math.floor(Math.min(W * .7 / 13, H * .3 / 11));
-  const left = (W - p * 13) / 2, top = H * .6 - p * 5.5;
+  const p = Math.floor(Math.min(W * .7 / 13, H * .22 / 11));
+  const left = (W - p * 13) / 2, top = H * .48 - p * 5.5;
   map.forEach((row, j) => [...row].forEach((ch, i) => {
     if (ch !== '.') add(left + i * p, top + j * p, p - 2,
       ch === 'o' ? '#ffb3c6' : '#ff3d68', 2 + (10 - j) * .12 + Math.random() * .2, true);
   }));
   if (WISH) textDots(WISH, H * .84, big * .65, step, '#fff4d6', 3.8);
 
-  snow = Array.from({length: 70}, () => ({x: Math.random() * W, y: Math.random() * H,
-    v: .3 + Math.random(), s: Math.random() < .8 ? 2 : 4}));
+  const tree = [
+    ".....S.....",
+    "....SSS....",
+    "...XXSXX...",
+    "..ggXXXXX..",
+    "...XggXo...",
+    "..XoXXggX..",
+    ".XXXXXXXgg.",
+    "...ggXXX...",
+    "..XoXggXX..",
+    ".XXXXXXggo.",
+    "ggoXXoXXXgg",
+    "....TTT....",
+    "....TTT...."];
+  const q = Math.max(3, Math.floor(Math.min(W * .6 / 11, H * .3 / 13)));
+  const tones = {X: '#3fbf7f', S: '#ffd166', o: '#ff5d73', g: '#ffe27a', T: '#a8714a'};
+  tree.forEach((row, j) => [...row].forEach((ch, i) => {
+    if (ch !== '.') add((W - q * 11) / 2 + i * q, H * .64 + j * q, q - 1,
+      tones[ch], 3.4 + (12 - j) * .1, false);
+    if (ch !== '.' && 'Sog'.includes(ch))   // эти пиксели будут мигать
+      Object.assign(dots[dots.length - 1], {light: ch, n: i + j});
+  }));
+
+  snow = Array.from({length: 120}, () => ({x: Math.random() * W, y: Math.random() * H,
+    v: .3 + Math.random(), s: Math.random() < .85 ? 3 : 5, flake: Math.random() < .2}));
   start = performance.now();
 }
 
@@ -82,11 +105,14 @@ function frame(now) {
   const t = (now - start) / 1000;
   x.fillStyle = '#141b3d'; x.fillRect(0, 0, W, H);
 
-  x.fillStyle = '#8fa3e0';
+  x.fillStyle = '#c9d6ff';
   snow.forEach(f => {
     f.y += f.v; f.x += Math.sin(f.y / 40) * .3;
     if (f.y > H) f.y = -4;
-    x.fillRect(f.x, f.y, f.s, f.s);
+    if (f.flake) {   // пиксельная снежинка-крестик с лучами
+      [[0,0],[1,0],[-1,0],[0,1],[0,-1],[2,2],[-2,2],[2,-2],[-2,-2]]
+        .forEach(([a, b]) => x.fillRect(f.x + a * 3, f.y + b * 3, 3, 3));
+    } else x.fillRect(f.x, f.y, f.s, f.s);
   });
 
   // сердцебиение после сборки
@@ -98,11 +124,21 @@ function frame(now) {
     let px = d.sx + (d.tx - d.sx) * k, py = d.sy + (d.ty - d.sy) * k, s = d.s;
     if (d.heart) {
       px = W / 2 + (px - W / 2) * beat;
-      py = H * .6 + (py - H * .6) * beat;
+      py = H * .48 + (py - H * .48) * beat;
       s *= beat;
     }
     x.globalAlpha = k; x.fillStyle = d.color;
+    if (d.light && t > 5) {
+      const balls = ['#ff5d73', '#5ecbff', '#ff9ef0', '#ffa13d'];
+      if (d.light === 'o') x.fillStyle = balls[(d.n + Math.floor(t * 1.5)) % 4];
+      if (d.light === 'g') x.fillStyle = (d.n + Math.floor(t * 3)) % 3 ? '#ffe27a' : '#ffffff';
+      if (d.light === 'S') {
+        x.fillStyle = Math.sin(t * 4) > 0 ? '#ffd166' : '#fff4b8';
+        x.shadowColor = '#ffd166'; x.shadowBlur = 14;
+      }
+    }
     x.fillRect(px, py, s, s);
+    x.shadowBlur = 0;
   });
 
   sparks = sparks.filter(s => s.life > 0);
